@@ -128,7 +128,7 @@
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#070f0b' : '#10231b');
+      metaTheme.setAttribute('content', isDark ? '#0D0D0F' : '#F5F5F7');
     }
     if ($('iconSun')) $('iconSun').style.display = isDark ? 'block' : 'none';
     if ($('iconMoon')) $('iconMoon').style.display = isDark ? 'none' : 'block';
@@ -204,7 +204,10 @@
       admin: ['Pengaturan Admin', 'Identitas aplikasi, API Key, PIN, Backup JSON, dan pengingat lokal']
     };
     Object.keys(views).forEach(v => {
-      if ($(`section-${v}`)) $(`section-${v}`).style.display = v === view ? 'block' : 'none';
+      const sec = $(`section-${v}`);
+      if (sec) {
+        sec.style.display = v === view ? 'block' : 'none';
+      }
       if ($(`nav-${v}`)) $(`nav-${v}`).classList.toggle('active', v === view);
       if ($(`top-nav-${v}`)) $(`top-nav-${v}`).classList.toggle('active', v === view);
       if ($(`mb-nav-${v}`)) $(`mb-nav-${v}`).classList.toggle('active', v === view);
@@ -539,9 +542,16 @@
   }
 
   let isVerifyingPin = false;
+  let failedPinAttempts = 0;
+  let pinLockedUntil = 0;
 
   async function verifyPin() {
     if (isVerifyingPin) return;
+    if (Date.now() < pinLockedUntil) {
+      const sisa = Math.ceil((pinLockedUntil - Date.now()) / 1000);
+      if ($('pinErrorMsg')) $('pinErrorMsg').textContent = `Terlalu banyak percobaan. Tunggu ${sisa} detik.`;
+      return;
+    }
     isVerifyingPin = true;
     try {
       let ok = false;
@@ -552,6 +562,8 @@
       }
 
       if (ok) {
+        failedPinAttempts = 0;
+        pinLockedUntil = 0;
         const enteredSnapshot = state.enteredPin;
         safeSessionSet('gz_authenticated', 'true');
         updatePinDots('success');
@@ -572,7 +584,14 @@
             .catch(() => {});
         }
       } else {
-        $('pinErrorMsg').textContent = 'PIN Salah! Silakan ulangi';
+        failedPinAttempts += 1;
+        if (failedPinAttempts >= 5) {
+          pinLockedUntil = Date.now() + 30000;
+          failedPinAttempts = 0;
+          $('pinErrorMsg').textContent = 'PIN salah 5x. Dikunci sementara 30 detik.';
+        } else {
+          $('pinErrorMsg').textContent = `PIN Salah! Silakan ulangi (${5 - failedPinAttempts} sisa percobaan)`;
+        }
         updatePinDots('error');
         updateCatMascotState('error', 0);
         global.setTimeout(() => {
@@ -632,7 +651,8 @@
     $('brandTitleInput').value = brandTitle;
     if ($('catCollarText')) $('catCollarText').textContent = logoText;
 
-    const logoHTML = logoImage ? `<img src="${logoImage}" alt="Logo">` : F.escapeHTML(logoText);
+    const safeLogoImg = F.isSafeImageSrc(logoImage) ? logoImage : '';
+    const logoHTML = safeLogoImg ? `<img src="${safeLogoImg}" alt="Logo">` : F.escapeHTML(logoText);
     $('sidebarBrandMark').innerHTML = logoHTML;
     updateBrowserIcons(logoImage, logoText, brandTitle);
     $('adminLogoPreview').innerHTML = logoHTML;
@@ -1372,13 +1392,14 @@
     btn.textContent = 'Menghapus...';
     btn.disabled = true;
     try {
-      const targetItem = findLoanById(state.deleteTargetId);
-      await Storage.deleteDebtor(state.deleteTargetId);
+      const deletedId = state.deleteTargetId;
+      const targetItem = findLoanById(deletedId);
+      await Storage.deleteDebtor(deletedId);
       state.deleteTargetId = null;
       closeModalById('deleteModal');
       showNotification('Dihapus', 'Data pinjaman berhasil dihapus permanen.');
       await loadData(false);
-      await pushLocalToFirebase(true, `Hapus: ${targetItem ? targetItem.nama : 'Debitur'}`);
+      await pushLocalToFirebase(true, `Hapus: ${targetItem ? targetItem.nama : 'Debitur'}`, { deletedIds: [deletedId] });
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1425,16 +1446,20 @@
     const box = $('modalLinksContainer');
     box.innerHTML = `<div style="font-size:13px; color:var(--text-muted);">Bukti transaksi milik <strong>${F.escapeHTML(item.nama)}</strong>:</div>`;
     (item.evidence || []).forEach((url, i) => {
+      const isValidUrl = F.isSafeWebUrl(url);
       const safeUrl = F.escapeHTML(url);
+      const openAction = isValidUrl
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs" style="text-decoration:none;">Buka &nearr;</a>`
+        : `<span class="badge" style="color:var(--text-muted);">URL tidak valid</span>`;
       box.insertAdjacentHTML('beforeend', `
         <div class="info-line">
           <div style="min-width:0; flex:1;">
             <div style="font-weight:600;">Lampiran Bukti #${i + 1}</div>
             <div style="font-size:11.5px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis;">${safeUrl}</div>
           </div>
-          <div style="display:flex; gap:6px; flex-shrink:0;">
+          <div style="display:flex; gap:6px; flex-shrink:0; align-items:center;">
             <button type="button" class="btn btn-ghost btn-xs" data-copy-url="${safeUrl}">Salin</button>
-            <a href="${safeUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" style="text-decoration:none;">Buka &nearr;</a>
+            ${openAction}
           </div>
         </div>
       `);
@@ -1502,7 +1527,8 @@
     $('receiptExportState').innerHTML = '';
     $('receiptDownloadFooter').style.display = 'flex';
 
-    const logoHTML = s.logoImage ? `<img src="${s.logoImage}" alt="Logo">` : F.escapeHTML(s.logoText || 'GZ');
+    const safeRcptLogo = F.isSafeImageSrc(s.logoImage) ? s.logoImage : '';
+    const logoHTML = safeRcptLogo ? `<img src="${safeRcptLogo}" alt="Logo">` : F.escapeHTML(s.logoText || 'GZ');
     $('receiptLogoBox').innerHTML = logoHTML;
     $('receiptBrandTitle').textContent = s.brandTitle || 'USAHA GEN Z';
     $('rcptNama').textContent = meta.nama;
@@ -1515,7 +1541,8 @@
     $('rcptNoRef').textContent = meta.noRef;
     $('rcptPrintTime').textContent = meta.printTime;
     $('rcptAdminName').textContent = s.adminName || Storage.DEFAULT_SETTINGS.adminName;
-    $('rcptSignatureContainer').innerHTML = `<img src="${s.adminSignature || Receipt.DEFAULT_SIGNATURE_SVG}" alt="Tanda Tangan" style="max-height:46px; max-width:140px; object-fit:contain;">`;
+    const safeRcptSig = F.isSafeImageSrc(s.adminSignature) ? s.adminSignature : Receipt.DEFAULT_SIGNATURE_SVG;
+    $('rcptSignatureContainer').innerHTML = `<img src="${safeRcptSig}" alt="Tanda Tangan" style="max-height:46px; max-width:140px; object-fit:contain;">`;
 
     openModalById('receiptModal');
   }
@@ -1701,16 +1728,21 @@
     setAILoadingState(true);
 
     const historySnapshot = [...state.aiHistory];
-    const res = await Gemini.askFinanceAI(
-      question,
-      periodLabel,
-      state.currentMonthData,
-      historySnapshot,
-      state.settings.geminiApiKey,
-      state.settings.geminiModel
-    );
-
-    setAILoadingState(false);
+    let res = null;
+    try {
+      res = await Gemini.askFinanceAI(
+        question,
+        periodLabel,
+        state.currentMonthData,
+        historySnapshot,
+        state.settings.geminiApiKey,
+        state.settings.geminiModel
+      );
+    } catch (err) {
+      res = { success: false, code: 'UNEXPECTED', message: err && err.message ? err.message : 'Kendala tak terduga.' };
+    } finally {
+      setAILoadingState(false);
+    }
     const el = $(loadId);
     if (!el) return;
     el.style.color = 'var(--text-primary)';
@@ -1779,7 +1811,7 @@
       const text = await readFileAsText(file);
       const res = await Storage.importBackupPayload(text);
       await loadData(false);
-      await pushLocalToFirebase(true, 'Restore JSON');
+      await pushLocalToFirebase(true, 'Restore JSON', { replaceAll: true });
       showNotification('Restore Berhasil', `${res.loansCount} transaksi & ${res.monthsCount} bulan dipulihkan.`);
     } catch (err) {
       showNotification('Restore Gagal', err.message);
@@ -2196,7 +2228,7 @@
             const snapId = localBtn.getAttribute('data-restore-local');
             const res = await Storage.restoreLocalAutoBackup(snapId);
             await loadData(false);
-            await pushLocalToFirebase(true, 'Pulihkan Snapshot Lokal');
+            await pushLocalToFirebase(true, 'Pulihkan Snapshot Lokal', { replaceAll: true });
             showNotification('Snapshot Dipulihkan', `${res.loansCount} transaksi berhasil dipulihkan.`);
           } else if (cloudBtn) {
             const idx = Number(cloudBtn.getAttribute('data-restore-cloud'));
@@ -2204,7 +2236,7 @@
             if (!snap) return;
             await Storage.applyCloudSnapshot(snap);
             await loadData(false);
-            await pushLocalToFirebase(true, 'Pulihkan Snapshot Cloud');
+            await pushLocalToFirebase(true, 'Pulihkan Snapshot Cloud', { replaceAll: true });
             showNotification('Snapshot Cloud Dipulihkan', `${(snap.loans || []).length} transaksi berhasil dipulihkan.`);
           }
           renderAutoBackupList();
@@ -2364,7 +2396,7 @@
     }
   }
 
-  async function pushLocalToFirebase(silent, backupReason) {
+  async function pushLocalToFirebase(silent, backupReason, extraOpts) {
     const cfg = getEffectiveFirebaseConfig();
     if (!Firebase || !cfg) return;
     if (!navigator.onLine || !Firebase.getCurrentUser()) {
@@ -2372,10 +2404,11 @@
       return;
     }
     try {
-      const res = await Firebase.syncUp(state, {
+      const opts = Object.assign({
         createBackup: Boolean(backupReason),
         reason: backupReason || ''
-      });
+      }, extraOpts || {});
+      const res = await Firebase.syncUp(state, opts);
       if (res.synced) {
         updateFirebaseStatusUI(Firebase.getCurrentUser());
         if (res.backedUp) renderAutoBackupList();

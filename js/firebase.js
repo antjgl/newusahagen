@@ -224,24 +224,34 @@
     const safeLoans = (localState.loans || []).map(sanitizeLoan);
     const nowIso = new Date().toISOString();
 
+    const serverNow = (global.firebase && global.firebase.firestore && global.firebase.firestore.FieldValue && typeof global.firebase.firestore.FieldValue.serverTimestamp === 'function')
+      ? global.firebase.firestore.FieldValue.serverTimestamp()
+      : nowIso;
+
     await publicRef.collection('meta').doc('appState').set({
       months: safeMonths,
       settings: safeSettings,
-      updatedAt: nowIso
+      updatedAt: nowIso,
+      serverUpdatedAt: serverNow
     }, { merge: true });
 
     const loansCol = publicRef.collection('loans');
-    const remoteSnap = await loansCol.get();
-    const localIds = new Set(safeLoans.map(l => String(l.id)));
-
     const batch = dbInstance.batch();
-    remoteSnap.forEach(doc => {
-      if (!localIds.has(doc.id)) {
-        batch.delete(doc.ref);
-      }
-    });
+    if (opts.replaceAll) {
+      const remoteSnap = await loansCol.get();
+      const localIds = new Set(safeLoans.map(l => String(l.id)));
+      remoteSnap.forEach(doc => {
+        if (!localIds.has(doc.id)) {
+          batch.delete(doc.ref);
+        }
+      });
+    } else if (Array.isArray(opts.deletedIds) && opts.deletedIds.length > 0) {
+      opts.deletedIds.forEach(delId => {
+        if (delId) batch.delete(loansCol.doc(String(delId)));
+      });
+    }
     safeLoans.forEach(loan => {
-      batch.set(loansCol.doc(String(loan.id)), loan);
+      batch.set(loansCol.doc(String(loan.id)), Object.assign({}, loan, { serverUpdatedAt: serverNow }), { merge: true });
     });
     await batch.commit();
 

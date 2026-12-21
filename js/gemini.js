@@ -137,6 +137,22 @@
     return `<strong>Audit Ringkas (${F.escapeHTML(periodLabel)}):</strong><br>• Total <strong>${list.length}</strong> transaksi dengan modal keluar <strong>Rp ${F.formatRupiah(m.modal)}</strong>.<br>• Dana kembali: <strong>Rp ${F.formatRupiah(m.kembali)}</strong> (${m.countLunas} lunas, rasio ${m.returnPct}%).<br>• Piutang beredar: <strong>Rp ${F.formatRupiah(m.piutang)}</strong> (${m.countAman} aman, ${m.countTempo} jatuh tempo senilai Rp ${F.formatRupiah(m.overdueNominal)}).`;
   }
 
+  const FETCH_TIMEOUT_MS = 20000;
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const ms = timeoutMs || FETCH_TIMEOUT_MS;
+    if (typeof AbortController !== 'function') {
+      return fetch(url, options);
+    }
+    const controller = new AbortController();
+    const timer = global.setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+    } finally {
+      global.clearTimeout(timer);
+    }
+  }
+
   async function testConnection(apiKey, modelName) {
     const cleanKey = String(apiKey || '').trim();
     if (!cleanKey) {
@@ -149,7 +165,7 @@
     const model = ALLOWED_MODELS.includes(modelName) ? modelName : DEFAULT_MODEL;
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${encodeURIComponent(cleanKey)}`;
-      const res = await fetch(url, { method: 'GET' });
+      const res = await fetchWithTimeout(url, { method: 'GET' }, FETCH_TIMEOUT_MS);
       const json = await res.json();
       if (res.ok && json && json.name) {
         return { success: true, message: `API Key valid dan terhubung ke ${model}.` };
@@ -157,7 +173,8 @@
       const errMsg = json && json.error ? json.error.message : `Verifikasi API Key gagal (HTTP ${res.status}).`;
       return { success: false, message: errMsg };
     } catch (err) {
-      return { success: false, message: err.message || 'Gagal menghubungi endpoint Gemini.' };
+      const isTimeout = err && err.name === 'AbortError';
+      return { success: false, message: isTimeout ? 'Koneksi ke Gemini melebihi batas waktu (20 detik).' : (err.message || 'Gagal menghubungi endpoint Gemini.') };
     }
   }
 
@@ -218,11 +235,11 @@
 
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      });
+      }, FETCH_TIMEOUT_MS);
 
       const json = await res.json();
       if (res.ok) {
@@ -237,7 +254,8 @@
       const errMsg = json && json.error ? json.error.message : `Server Gemini merespons HTTP ${res.status}.`;
       return { success: false, code: res.status, message: errMsg };
     } catch (err) {
-      return { success: false, code: 'NETWORK_ERROR', message: err.message || 'Gagal menghubungi server Gemini.' };
+      const isTimeout = err && err.name === 'AbortError';
+      return { success: false, code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR', message: isTimeout ? 'Permintaan AI timeout (20 detik) — beralih ke analisis lokal.' : (err.message || 'Gagal menghubungi server Gemini.') };
     }
   }
 

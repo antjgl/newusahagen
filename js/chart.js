@@ -55,17 +55,17 @@
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const textColor = isDark ? '#8EA89B' : '#64746E';
-    const strongText = isDark ? '#EDF4F0' : '#18221E';
-    const gridColor = isDark ? 'rgba(237, 244, 240, 0.08)' : 'rgba(24, 34, 30, 0.07)';
-    const barFill = isDark ? 'rgba(78, 168, 133, 0.30)' : 'rgba(47, 107, 85, 0.22)';
-    const barBorder = isDark ? '#4EA885' : '#2F6B55';
-    const lineColor = isDark ? '#F28B80' : '#F08074';
+    const textColor = isDark ? '#8E8E93' : '#6E6E73';
+    const strongText = isDark ? '#F5F5F7' : '#1D1D1F';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.07)';
+    const barFill = isDark ? 'rgba(10, 132, 255, 0.28)' : 'rgba(0, 122, 255, 0.20)';
+    const barBorder = isDark ? '#34d399' : '#047857';
+    const lineColor = isDark ? '#e76f51' : '#e76f51';
 
     const items = lastState.series || [];
     if (!items.length) {
       ctx.fillStyle = textColor;
-      ctx.font = '600 13px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Belum ada data tren bulanan.', cssWidth / 2, cssHeight / 2);
       barHits = [];
@@ -73,7 +73,7 @@
     }
 
     // Legend at top center
-    ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
     const legendY = 14;
     const midX = cssWidth / 2;
 
@@ -108,7 +108,7 @@
 
     // Horizontal gridlines + Y-axis labels
     const ticks = 4;
-    ctx.font = '600 11px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '600 11px "Plus Jakarta Sans", system-ui, sans-serif';
     for (let t = 0; t <= ticks; t++) {
       const ratio = t / ticks;
       const yPos = padTop + plotH - (ratio * plotH);
