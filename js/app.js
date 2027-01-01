@@ -128,7 +128,7 @@
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0D0D0F' : '#F5F5F7');
+      metaTheme.setAttribute('content', isDark ? '#0B1310' : '#F6F7F5');
     }
     if ($('iconSun')) $('iconSun').style.display = isDark ? 'block' : 'none';
     if ($('iconMoon')) $('iconMoon').style.display = isDark ? 'none' : 'block';
@@ -138,9 +138,47 @@
     }
   }
 
-  async function toggleTheme() {
+  let themeAnimTimer = null;
+  async function toggleTheme(event) {
     const nextTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyThemeUI(nextTheme);
+    const applyWithFade = () => {
+      document.body.classList.add('theme-transitioning');
+      applyThemeUI(nextTheme);
+      const toggleBtn = $('btnThemeToggle');
+      if (toggleBtn) {
+        toggleBtn.classList.remove('theme-icon-pop');
+        void toggleBtn.offsetWidth;
+        toggleBtn.classList.add('theme-icon-pop');
+      }
+      global.clearTimeout(themeAnimTimer);
+      themeAnimTimer = global.setTimeout(() => {
+        document.body.classList.remove('theme-transitioning');
+      }, 420);
+    };
+
+    const reduceMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion && typeof document.startViewTransition === 'function') {
+      const x = (event && typeof event.clientX === 'number' && event.clientX > 0) ? event.clientX : 40;
+      const y = (event && typeof event.clientY === 'number' && event.clientY > 0) ? event.clientY : (global.innerHeight || 800) - 40;
+      const endRadius = Math.hypot(
+        Math.max(x, (global.innerWidth || 1024) - x),
+        Math.max(y, (global.innerHeight || 768) - y)
+      );
+      const transition = document.startViewTransition(() => {
+        applyWithFade();
+      });
+      if (transition && transition.ready && typeof document.documentElement.animate === 'function') {
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${Math.ceil(endRadius)}px at ${x}px ${y}px)`] },
+            { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+      }
+    } else {
+      applyWithFade();
+    }
+
     state.settings = await Storage.updateSettings({ theme: nextTheme });
     showNotification('Tampilan Diubah', nextTheme === 'dark' ? 'Mode Gelap aktif.' : 'Mode Terang aktif.');
   }
@@ -222,6 +260,7 @@
     if (view === 'ai') {
       refreshAIInsights();
       updateGeminiStatusUI();
+    if (typeof updateDriveStatusUI === 'function') updateDriveStatusUI();
     }
     if (view === 'admin') {
       renderAdminPanelDetails();
@@ -780,6 +819,7 @@
     renderSecurityLogs();
     updateGeminiStatusUI();
     renderAutoBackupList();
+    if (global.GZCustomSelect && typeof global.GZCustomSelect.enhanceAll === 'function') global.GZCustomSelect.enhanceAll();
   }
 
   function renderSecurityLogs() {
@@ -873,6 +913,7 @@
     if (state.months.length > 0) {
       inputSelect.value = state.months[state.months.length - 1];
     }
+    if (global.GZCustomSelect && typeof global.GZCustomSelect.enhanceAll === 'function') global.GZCustomSelect.enhanceAll();
   }
 
   function onMonthChange() {
@@ -1239,6 +1280,7 @@
     const container = $('addEvidenceContainer');
     container.innerHTML = '';
     createEvidenceInputRow('addEvidenceContainer', '');
+    if (global.GZCustomSelect && typeof global.GZCustomSelect.enhanceAll === 'function') global.GZCustomSelect.enhanceAll();
     openModalById('addDebtorModal');
   }
 
@@ -1319,6 +1361,7 @@
     } else {
       createEvidenceInputRow('editEvidenceContainer', '');
     }
+    if (global.GZCustomSelect && typeof global.GZCustomSelect.enhanceAll === 'function') global.GZCustomSelect.enhanceAll();
     openModalById('editDebtorModal');
   }
 
@@ -2421,9 +2464,10 @@
 
   async function applyRemotePublicSnapshot(remote, silent) {
     if (!remote || !remote.synced) return false;
-    if (remote.updatedAt && remote.updatedAt === state.lastCloudUpdatedAt) return false;
+    const remoteVersion = remote.serverUpdatedAtMs ? `srv:${remote.serverUpdatedAtMs}` : (remote.updatedAt || '');
+    if (remoteVersion && remoteVersion === state.lastCloudUpdatedAt) return false;
     if ((remote.loans && remote.loans.length > 0) || (remote.months && remote.months.length > 0)) {
-      state.lastCloudUpdatedAt = remote.updatedAt || String(Date.now());
+      state.lastCloudUpdatedAt = remoteVersion || String(Date.now());
       await Storage.applyCloudSnapshot(remote);
       await loadData(false);
       if (!silent) showNotification('Data Diperbarui', 'Snapshot terbaru dari Firestore dimuat.');
@@ -2690,6 +2734,7 @@
 
     setupPWAInstallPrompt();
     bindFirebaseControls();
+    bindDriveUploadEvents();
     initFirebaseIntegration();
     registerServiceWorker();
   }
@@ -2702,4 +2747,174 @@
     loadData,
     lockAppScreen
   });
+
+  /* -------------------- GOOGLE DRIVE EVIDENCE UPLOAD -------------------- */
+  function updateDriveStatusUI() {
+    const badge = $('driveStatusBadge');
+    const urlInput = $('driveScriptUrlInput');
+    const tokInput = $('driveUploadTokenInput');
+    const savedUrl = String((state.settings && state.settings.driveScriptUrl) || '').trim();
+    if (badge) badge.textContent = savedUrl ? 'Siap Upload' : 'Belum diatur';
+    if (urlInput && !urlInput.value && savedUrl) urlInput.value = savedUrl;
+    if (tokInput && !tokInput.value && state.settings && state.settings.driveUploadToken) {
+      tokInput.value = state.settings.driveUploadToken;
+    }
+  }
+
+  function insertEvidenceUrl(containerId, url) {
+    const container = $(containerId);
+    if (!container) return;
+    const inputs = Array.from(container.querySelectorAll('input[type="url"]'));
+    const emptyInput = inputs.find(inp => !String(inp.value || '').trim());
+    if (emptyInput) {
+      emptyInput.value = url;
+      emptyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (typeof createEvidenceInputRow === 'function') {
+      createEvidenceInputRow(containerId, url);
+    }
+  }
+
+  async function handleEvidenceFilesUpload(files, containerId, nameInputId, hintId) {
+    const Drive = global.GZDriveUpload;
+    if (!Drive) return;
+    const scriptUrl = String((state.settings && state.settings.driveScriptUrl) || '').trim();
+    const token = String((state.settings && state.settings.driveUploadToken) || '').trim();
+    if (!scriptUrl) {
+      showNotification('Google Drive Belum Diatur', 'Isi URL Web App Apps Script di menu Pengaturan Admin terlebih dahulu.');
+      return;
+    }
+    const list = Array.from(files || []).filter(f => f && /^image\//i.test(f.type || ''));
+    if (!list.length) {
+      showNotification('Format Tidak Didukung', 'Pilih atau tempel file gambar (JPG, PNG, WebP).');
+      return;
+    }
+    const hint = $(hintId);
+    const prevHint = hint ? hint.innerHTML : '';
+    const borrowerName = $(nameInputId) ? $(nameInputId).value : 'bukti';
+    let okCount = 0;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        if (hint) hint.textContent = `Mengunggah foto ${i + 1}/${list.length} ke Google Drive...`;
+        const res = await Drive.uploadImageFile(list[i], scriptUrl, token, borrowerName);
+        if (res && res.url) {
+          insertEvidenceUrl(containerId, res.url);
+          okCount += 1;
+        }
+      }
+      if (okCount > 0) {
+        showNotification('Upload Berhasil', `${okCount} bukti foto tersimpan di Google Drive.`);
+      }
+    } catch (err) {
+      showNotification('Gagal Upload Drive', err && err.message ? err.message : 'Periksa URL Apps Script & koneksi internet.');
+    } finally {
+      if (hint) hint.innerHTML = prevHint;
+    }
+  }
+
+  async function pasteEvidenceImageFromClipboard(containerId, nameInputId, hintId) {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+      showNotification('Info Paste', 'Browser ini tidak mendukung tombol Paste Foto otomatis — gunakan Ctrl+V di dalam form atau klik Galeri.');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      const files = [];
+      for (const item of items) {
+        const imgType = (item.types || []).find(t => /^image\//i.test(t));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          files.push(new File([blob], `paste-${Date.now()}.png`, { type: imgType }));
+        }
+      }
+      if (!files.length) {
+        showNotification('Clipboard Kosong', 'Tidak ada gambar di clipboard. Salin screenshot terlebih dahulu.');
+        return;
+      }
+      await handleEvidenceFilesUpload(files, containerId, nameInputId, hintId);
+    } catch (_) {
+      showNotification('Izin Clipboard', 'Tekan Ctrl+V langsung di dalam modal atau gunakan tombol Galeri.');
+    }
+  }
+
+  function bindDriveUploadEvents() {
+    updateDriveStatusUI();
+    if ($('saveDriveConfigBtn')) {
+      $('saveDriveConfigBtn').addEventListener('click', async () => {
+        if (!requireAdminAccess('Simpan pengaturan Google Drive')) return;
+        const url = $('driveScriptUrlInput') ? $('driveScriptUrlInput').value.trim() : '';
+        const token = $('driveUploadTokenInput') ? $('driveUploadTokenInput').value.trim() : '';
+        if (url && !/^https:\/\/script\.google\.com\//i.test(url)) {
+          showNotification('URL Tidak Valid', 'URL harus berawalan https://script.google.com/...');
+          return;
+        }
+        state.settings = await Storage.updateSettings({ driveScriptUrl: url, driveUploadToken: token });
+        updateDriveStatusUI();
+        showNotification('Tersimpan', 'Pengaturan Upload Bukti Google Drive disimpan di perangkat.');
+      });
+    }
+    if ($('clearDriveConfigBtn')) {
+      $('clearDriveConfigBtn').addEventListener('click', async () => {
+        if (!requireAdminAccess('Hapus pengaturan Google Drive')) return;
+        state.settings = await Storage.updateSettings({ driveScriptUrl: '', driveUploadToken: '' });
+        if ($('driveScriptUrlInput')) $('driveScriptUrlInput').value = '';
+        if ($('driveUploadTokenInput')) $('driveUploadTokenInput').value = '';
+        updateDriveStatusUI();
+        showNotification('Dihapus', 'Pengaturan Google Drive dihapus.');
+      });
+    }
+    if ($('testDriveConfigBtn')) {
+      $('testDriveConfigBtn').addEventListener('click', async () => {
+        const btn = $('testDriveConfigBtn');
+        const url = ($('driveScriptUrlInput') && $('driveScriptUrlInput').value.trim()) || (state.settings && state.settings.driveScriptUrl) || '';
+        const token = ($('driveUploadTokenInput') && $('driveUploadTokenInput').value.trim()) || (state.settings && state.settings.driveUploadToken) || '';
+        if (!global.GZDriveUpload) return;
+        btn.disabled = true;
+        btn.textContent = 'Menguji...';
+        try {
+          const res = await global.GZDriveUpload.ping(url, token);
+          showNotification('Terhubung ke Drive', res.message || 'Web App Apps Script aktif.');
+          if ($('driveStatusBadge')) $('driveStatusBadge').textContent = 'Terverifikasi';
+        } catch (err) {
+          showNotification('Tes Gagal', err && err.message ? err.message : 'Gagal menghubungi Apps Script.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Tes Koneksi';
+        }
+      });
+    }
+
+    const wireModal = (modalId, fileInputId, galleryBtnId, pasteBtnId, containerId, nameInputId, hintId) => {
+      const fileInp = $(fileInputId);
+      const galBtn = $(galleryBtnId);
+      const pasteBtn = $(pasteBtnId);
+      const modalEl = $(modalId);
+      if (galBtn && fileInp) {
+        galBtn.addEventListener('click', () => { fileInp.value = ''; fileInp.click(); });
+      }
+      if (fileInp) {
+        fileInp.addEventListener('change', (e) => {
+          handleEvidenceFilesUpload(e.target.files, containerId, nameInputId, hintId);
+        });
+      }
+      if (pasteBtn) {
+        pasteBtn.addEventListener('click', () => {
+          pasteEvidenceImageFromClipboard(containerId, nameInputId, hintId);
+        });
+      }
+      if (modalEl) {
+        modalEl.addEventListener('paste', (e) => {
+          const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+          const imgFiles = items.filter(it => /^image\//i.test(it.type || '')).map(it => it.getAsFile()).filter(Boolean);
+          if (imgFiles.length > 0) {
+            e.preventDefault();
+            handleEvidenceFilesUpload(imgFiles, containerId, nameInputId, hintId);
+          }
+        });
+      }
+    };
+
+    wireModal('addDebtorModal', 'addEvidenceFileInput', 'btnAddEvidenceGallery', 'btnAddEvidencePasteImg', 'addEvidenceContainer', 'inputNama', 'addEvidenceUploadHint');
+    wireModal('editDebtorModal', 'editEvidenceFileInput', 'btnEditEvidenceGallery', 'btnEditEvidencePasteImg', 'editEvidenceContainer', 'editNama', 'editEvidenceUploadHint');
+  }
+
 })(window);

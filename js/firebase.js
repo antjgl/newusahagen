@@ -303,12 +303,18 @@
     loansSnap.forEach(doc => loans.push(doc.data()));
     const metaData = metaDoc.exists ? metaDoc.data() : {};
 
+    const serverTs = metaData.serverUpdatedAt;
+    const serverUpdatedAtMs = serverTs && typeof serverTs.toMillis === 'function'
+      ? serverTs.toMillis()
+      : (typeof serverTs === 'string' ? Date.parse(serverTs) || 0 : 0);
+
     return {
       synced: true,
       loans,
       months: Array.isArray(metaData.months) ? metaData.months : [],
       settings: metaData.settings || {},
-      updatedAt: metaData.updatedAt || null
+      updatedAt: metaData.updatedAt || null,
+      serverUpdatedAtMs: serverUpdatedAtMs || null
     };
   }
 
