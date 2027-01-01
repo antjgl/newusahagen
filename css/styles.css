@@ -2668,3 +2668,204 @@ body.theme-transitioning .btn {
     min-width: 0;
   }
 }
+
+/* ==================== V3.0.6: CUSTOM CALENDAR, CHECKBOX, SCROLLBAR & NATIVE CONTROLS ==================== */
+:root {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Scrollbar halus sesuai tema */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Hilangkan panah spinner bawaan browser pada input number */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Checkbox kustom sesuai tema Emerald / Sage */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-card);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-left: 2.2px solid var(--on-accent);
+  border-bottom: 2.2px solid var(--on-accent);
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* Kalender Popover Kustom */
+.gz-date-trigger.is-placeholder .gz-select-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.gz-cal-popover {
+  z-index: 4300;
+  padding: 12px;
+  gap: 8px;
+  max-height: none;
+  overflow: visible;
+}
+.gz-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 4px;
+}
+.gz-cal-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+.gz-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gz-cal-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.gz-cal-nav-btn:hover {
+  background: var(--sage-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.gz-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 2px 0;
+}
+.gz-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.gz-cal-day {
+  height: 34px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font: 600 12.5px var(--font-sans);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, transform 0.12s;
+}
+.gz-cal-day:hover {
+  background: var(--bg-hover);
+}
+.gz-cal-day:active {
+  transform: scale(0.92);
+}
+.gz-cal-day.is-muted {
+  color: var(--text-muted);
+  opacity: 0.45;
+  font-weight: 500;
+}
+.gz-cal-day.is-today {
+  background: var(--sage-soft);
+  color: var(--accent-text);
+  font-weight: 800;
+}
+.gz-cal-day.is-selected {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(47, 107, 85, 0.28);
+}
+.gz-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}
+.gz-cal-foot-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: 700 12.5px var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s;
+}
+.gz-cal-foot-btn.is-muted {
+  color: var(--text-muted);
+}
+.gz-cal-foot-btn.is-muted:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.gz-cal-foot-btn.is-accent {
+  color: var(--accent-text);
+  background: var(--sage-soft);
+}
+.gz-cal-foot-btn.is-accent:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
