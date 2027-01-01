@@ -153,7 +153,7 @@
             <div class="shift-card-detail">
               <div class="shift-title" id="adminNameDisplay">Imam Mohammed</div>
               <div class="shift-sub" id="syncStatusText">Penyimpanan Lokal Aktif</div>
-              <div style="margin-top:4px;"><span class="app-version-pill" id="sidebarVersionBadge">v3.0.3</span></div>
+              <div style="margin-top:4px;"><span class="app-version-pill" id="sidebarVersionBadge">v3.0.5</span></div>
             </div>
           </div>
         </div>
@@ -704,6 +704,33 @@
               <section class="panel" style="margin-bottom:0;">
                 <div class="panel-head">
                   <div class="panel-title-wrap">
+                    <h2 class="panel-title">Upload Bukti Google Drive</h2>
+                    <span class="period-pill" id="driveStatusBadge">Belum diatur</span>
+                  </div>
+                </div>
+                <div class="admin-body">
+                  <div class="info-callout" style="font-size:12px;">
+                    Tempel URL Web App <strong>Google Apps Script</strong> (<code>apps-script/Code.gs</code>) agar Anda bisa langsung <strong>Paste foto</strong> atau <strong>Ambil dari Galeri</strong> di form pinjaman tanpa membuat link manual. Disimpan lokal di perangkat Admin.
+                  </div>
+                  <div class="form-item">
+                    <label for="driveScriptUrlInput">URL Web App Apps Script</label>
+                    <input type="url" id="driveScriptUrlInput" class="field" placeholder="https://script.google.com/macros/s/.../exec">
+                  </div>
+                  <div class="form-item">
+                    <label for="driveUploadTokenInput">Token Upload (Opsional)</label>
+                    <input type="password" id="driveUploadTokenInput" class="field" placeholder="Samakan dengan UPLOAD_TOKEN di Code.gs">
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;">
+                    <button type="button" id="clearDriveConfigBtn" class="btn btn-danger-ghost btn-xs">Hapus</button>
+                    <button type="button" id="testDriveConfigBtn" class="btn btn-ghost">Tes Koneksi</button>
+                    <button type="button" id="saveDriveConfigBtn" class="btn btn-sage">Simpan Pengaturan</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
                     <h2 class="panel-title">Pengingat &amp; Reset Harian</h2>
                     <span class="period-pill">Timer Klien</span>
                   </div>
@@ -774,7 +801,7 @@
         </div>
 
         <footer class="no-print" style="text-align:center; padding-top:8px; font-size:12px; color:var(--text-muted);">
-          &copy; <span id="currentYearFooter">2026</span> <span id="footerBrandName">USAHA GEN Z</span> — Aplikasi Mandiri Keuangan &amp; Pinjaman · <span class="app-version-pill" id="appVersionBadge">v3.0.3</span>
+          &copy; <span id="currentYearFooter">2026</span> <span id="footerBrandName">USAHA GEN Z</span> — Aplikasi Mandiri Keuangan &amp; Pinjaman · <span class="app-version-pill" id="appVersionBadge">v3.0.5</span>
         </footer>
       </main>
     </div>
@@ -826,10 +853,16 @@
           <div class="form-item"><label for="inputNama">Nama Peminjam</label><input type="text" id="inputNama" required placeholder="Nama lengkap peminjam" class="field"></div>
           <div class="form-item"><label for="inputCatatan">Catatan (Opsional)</label><input type="text" id="inputCatatan" placeholder="Keterangan tambahan..." class="field"></div>
           <div class="form-item">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <label>Link Bukti Transfer <span style="color:var(--sakit-text);">*Wajib</span></label>
-              <button type="button" id="btnAddNewEvidenceLink" style="background:none; border:none; color:var(--accent-text); font:700 13px inherit; cursor:pointer;">+ Tambah Link</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <label>Bukti Transfer <span style="color:var(--sakit-text);">*Wajib</span></label>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <input type="file" id="addEvidenceFileInput" accept="image/*" multiple style="display:none;">
+                <button type="button" id="btnAddEvidenceGallery" class="btn btn-sage btn-xs">Galeri</button>
+                <button type="button" id="btnAddEvidencePasteImg" class="btn btn-ghost btn-xs">Paste Foto</button>
+                <button type="button" id="btnAddNewEvidenceLink" style="background:none; border:none; color:var(--accent-text); font:700 12.5px inherit; cursor:pointer;">+ Link</button>
+              </div>
             </div>
+            <div id="addEvidenceUploadHint" style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Bisa langsung <strong>Ctrl+V</strong> screenshot atau klik <strong>Galeri</strong> untuk upload otomatis ke Google Drive.</div>
             <div id="addEvidenceContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </div>
@@ -858,10 +891,16 @@
           <div class="form-item"><label for="editPinjaman">Nominal Pinjaman (Rp)</label><input type="number" id="editPinjaman" required min="1" class="field"></div>
           <div class="form-item"><label for="editCatatan">Catatan</label><input type="text" id="editCatatan" class="field"></div>
           <div class="form-item">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <label>Link Bukti <span style="color:var(--sakit-text);">*Wajib</span></label>
-              <button type="button" id="btnAddEditLink" style="background:none; border:none; color:var(--accent-text); font:700 13px inherit; cursor:pointer;">+ Tambah Link</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <label>Bukti Transfer <span style="color:var(--sakit-text);">*Wajib</span></label>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <input type="file" id="editEvidenceFileInput" accept="image/*" multiple style="display:none;">
+                <button type="button" id="btnEditEvidenceGallery" class="btn btn-sage btn-xs">Galeri</button>
+                <button type="button" id="btnEditEvidencePasteImg" class="btn btn-ghost btn-xs">Paste Foto</button>
+                <button type="button" id="btnAddEditLink" style="background:none; border:none; color:var(--accent-text); font:700 12.5px inherit; cursor:pointer;">+ Link</button>
+              </div>
             </div>
+            <div id="editEvidenceUploadHint" style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Bisa langsung <strong>Ctrl+V</strong> screenshot atau klik <strong>Galeri</strong> untuk upload otomatis ke Google Drive.</div>
             <div id="editEvidenceContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </div>
@@ -1044,6 +1083,8 @@
   <script defer src="./js/receipt.js"></script>
   <script defer src="./js/gemini.js"></script>
   <script defer src="./js/firebase.js"></script>
+  <script defer src="./js/custom-select.js"></script>
+  <script defer src="./js/drive-upload.js"></script>
   <script defer src="./js/app.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usaha-gen-z-v3.0.3';
+const CACHE_NAME = 'usaha-gen-z-v3.0.5';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const PRECACHE_URLS = [
   './js/receipt.js',
   './js/gemini.js',
   './js/firebase.js',
+  './js/custom-select.js',
+  './js/drive-upload.js',
   './js/app.js',
   './assets/icon.svg',
   './assets/icon-192.png',
