@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usaha-gen-z-v3.0.5';
+const CACHE_NAME = 'usaha-gen-z-v3.0.6';
 const PRECACHE_URLS = [
   './',
   './index.html',
